@@ -1,53 +1,48 @@
-#include <mpi.h>
 #include <stdio.h>
+#include <mpi.h>
+#include <string.h>
 
-#define ROOT_ID   0
-#define TAG_0     1000
-#define TAG_1     2000
+#define ROOT_ID 0
 
-int main(int argc, char *argv[]) {
-  int myId, nProcs, nameLen, src;
-  char pName[200], rootName[200], msg2[500];
-  MPI_Status status;
+#define TAG0 100
+#define TAG1 200
+#define TAG3 300
 
-  /* Inicijalizacija */
-  MPI_Init(&argc, &argv);   /* Inicijalizacija MPI okruzenja */
-  MPI_Comm_size(MPI_COMM_WORLD, &nProcs);  /* Broj procesa */
-  MPI_Comm_rank(MPI_COMM_WORLD, &myId);   /* proces ID */
+int main(int argc, char **argv) {
+  int myId, nProc;
+  int nlen, k;
+  char root_name[200], pname[200], msg1[450];
 
-  MPI_Get_processor_name(pName, &nameLen); /* Ime racunala - NEPOTREBNO */
+  MPI_Init(&argc, &argv);
+  MPI_Comm_size(MPI_COMM_WORLD, &nProc);
+  MPI_Comm_rank(MPI_COMM_WORLD, &myId);
 
-  /* 0 upisuje svoje ime (ime racunala) */
-  if (myId == ROOT_ID)
-    sprintf(rootName, "%s", pName);
+  MPI_Get_processor_name(pname, &nlen);
 
-  MPI_Barrier(MPI_COMM_WORLD); /* Sinhronizacija procesa */
+  if (myId == ROOT_ID) { 
+    // Posalji svoje ime svima u petlji
+    for (k=1; k<nProc; k++)
+      MPI_Send(pname, nlen+1, MPI_CHAR, k, TAG0+k, MPI_COMM_WORLD);
 
-  /* Kolektivna komunikacija */
-  /* Nakon izvrsenja sljedece naredbe svi procesi u bufferu rootName */
-  /* imaju istu vrijednost koju je u bufferu prije izvrsenja naredbe */
-  /* imao proces 0 */
-  MPI_Bcast(rootName, 200, MPI_CHAR, 0, MPI_COMM_WORLD);
+    // Primi povratnu poruku od svih u petlji
 
-  if (myId == ROOT_ID) {
-    /* ROOT info ispis */
-    printf(" %s (ROOT)\n", rootName);    
-    printf(" ----------------------------------------\n");
-    /* 0 prima prvo od 1, zatim od 2 itd. (u petlji) */
-    for (src=1; src<nProcs; src++) {
-      /* Primanje poruke */
-      MPI_Recv(msg2, 500, MPI_CHAR, src, TAG_0+src, \
-	MPI_COMM_WORLD, &status);
-      /* Samo 0 pise na ekran primljene poruke */
-      printf ("%s\n", msg2);
+    printf("ROOT: %s\n", pname);
+    printf("----------------------------\n");
+    for (k=1; k<nProc; k++) {
+      MPI_Recv(msg1, 450, MPI_CHAR, k, TAG1+k, MPI_COMM_WORLD, NULL); 
+      printf("[%d]: %s\n", k, msg1);
     }
   } else {
-    /* Poruka se upisuje u varijablu msg2 */
-    sprintf(msg2, " [%d] %s, ROOT: %s", myId, pName, rootName);
-    /* Komunikacija 1 na 1 (salje se msg2) */
-    MPI_Send((void *)msg2, 500, MPI_CHAR, 0, TAG_0+myId, MPI_COMM_WORLD);
+    // Primi poruku od ROOT_ID
+    MPI_Recv(root_name, 200, MPI_CHAR, ROOT_ID, TAG0+myId, \
+	     MPI_COMM_WORLD, NULL);
+    // Slozi povratnu poruku i posalji je ROOT_ID
+    sprintf(msg1, "my name:%s \t ROOT: %s", pname, root_name); 
+    MPI_Send(msg1, strlen(msg1)+1, MPI_CHAR, ROOT_ID, TAG1+myId, \
+	     MPI_COMM_WORLD);
   }
 
-  MPI_Finalize();   /* Oslobadjanje resursa */
+  MPI_Finalize();
   return 0;
 }
+

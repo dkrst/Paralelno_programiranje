@@ -7,8 +7,10 @@ int main(int argc, char **argv) {
   MPI_Init(&argc, &argv);
   MPI_Comm_size(MPI_COMM_WORLD, &nProc);
   MPI_Comm_rank(MPI_COMM_WORLD, &myId);
-  printf(" Broj procesa: %d, myId: %d\n", nProc, myId);
+
+  printf("Ukupno procesa: %d \t my id: %d\n", nProc, myId);
 
   MPI_Finalize();
   return 0;
 }
+
